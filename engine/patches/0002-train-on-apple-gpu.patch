@@ -1,0 +1,100 @@
+diff --git a/train/train.py b/train/train.py
+index e07cc16..01223ef 100644
+--- a/train/train.py
++++ b/train/train.py
+@@ -77,6 +77,14 @@ from train.process_ckpt import savee
+ global_step = 0
+ 
+ 
++def training_device(rank):
++    if torch.cuda.is_available():
++        return torch.device("cuda", rank)
++    if torch.backends.mps.is_available():
++        return torch.device("mps")
++    return torch.device("cpu")
++
++
+ class EpochRecorder:
+     def __init__(self):
+         self.last_time = ttime()
+@@ -189,7 +197,7 @@ def run(rank, n_gpus, hps, logger, use_ddp):
+         train_dataset,
+         num_workers=4,
+         shuffle=False,
+-        pin_memory=True,
++        pin_memory=torch.cuda.is_available(),
+         collate_fn=collate_fn,
+         batch_sampler=train_sampler,
+         persistent_workers=True,
+@@ -210,11 +218,11 @@ def run(rank, n_gpus, hps, logger, use_ddp):
+             **hps.model,
+             is_half=training_is_half,
+         )
+-    if torch.cuda.is_available():
+-        net_g = net_g.cuda(rank)
++    if training_device(rank).type != "cpu":
++        net_g = net_g.to(training_device(rank))
+     net_d = MultiPeriodDiscriminator(hps.model.use_spectral_norm)
+-    if torch.cuda.is_available():
+-        net_d = net_d.cuda(rank)
++    if training_device(rank).type != "cpu":
++        net_d = net_d.to(training_device(rank))
+     optim_g = torch.optim.AdamW(
+         net_g.parameters(),
+         hps.train.learning_rate,
+@@ -367,17 +375,17 @@ def train_and_evaluate(
+                         sid,
+                     ) = info
+                 # Load on CUDA
+-                if torch.cuda.is_available():
+-                    phone = phone.cuda(rank, non_blocking=True)
+-                    phone_lengths = phone_lengths.cuda(rank, non_blocking=True)
++                if training_device(rank).type != "cpu":
++                    phone = phone.to(training_device(rank), non_blocking=True)
++                    phone_lengths = phone_lengths.to(training_device(rank), non_blocking=True)
+                     if hps.if_f0 == 1:
+-                        pitch = pitch.cuda(rank, non_blocking=True)
+-                        pitchf = pitchf.cuda(rank, non_blocking=True)
+-                    sid = sid.cuda(rank, non_blocking=True)
+-                    spec = spec.cuda(rank, non_blocking=True)
+-                    spec_lengths = spec_lengths.cuda(rank, non_blocking=True)
+-                    wave = wave.cuda(rank, non_blocking=True)
+-                    wave_lengths = wave_lengths.cuda(rank, non_blocking=True)
++                        pitch = pitch.to(training_device(rank), non_blocking=True)
++                        pitchf = pitchf.to(training_device(rank), non_blocking=True)
++                    sid = sid.to(training_device(rank), non_blocking=True)
++                    spec = spec.to(training_device(rank), non_blocking=True)
++                    spec_lengths = spec_lengths.to(training_device(rank), non_blocking=True)
++                    wave = wave.to(training_device(rank), non_blocking=True)
++                    wave_lengths = wave_lengths.to(training_device(rank), non_blocking=True)
+                 # Cache on list
+                 if hps.if_f0 == 1:
+                     cache.append(
+@@ -438,17 +446,17 @@ def train_and_evaluate(
+         else:
+             phone, phone_lengths, spec, spec_lengths, wave, wave_lengths, sid = info
+         ## Load on CUDA
+-        if (hps.if_cache_data_in_gpu == False) and torch.cuda.is_available():
+-            phone = phone.cuda(rank, non_blocking=True)
+-            phone_lengths = phone_lengths.cuda(rank, non_blocking=True)
++        if (hps.if_cache_data_in_gpu == False) and training_device(rank).type != "cpu":
++            phone = phone.to(training_device(rank), non_blocking=True)
++            phone_lengths = phone_lengths.to(training_device(rank), non_blocking=True)
+             if hps.if_f0 == 1:
+-                pitch = pitch.cuda(rank, non_blocking=True)
+-                pitchf = pitchf.cuda(rank, non_blocking=True)
+-            sid = sid.cuda(rank, non_blocking=True)
+-            spec = spec.cuda(rank, non_blocking=True)
+-            spec_lengths = spec_lengths.cuda(rank, non_blocking=True)
+-            wave = wave.cuda(rank, non_blocking=True)
+-            # wave_lengths = wave_lengths.cuda(rank, non_blocking=True)
++                pitch = pitch.to(training_device(rank), non_blocking=True)
++                pitchf = pitchf.to(training_device(rank), non_blocking=True)
++            sid = sid.to(training_device(rank), non_blocking=True)
++            spec = spec.to(training_device(rank), non_blocking=True)
++            spec_lengths = spec_lengths.to(training_device(rank), non_blocking=True)
++            wave = wave.to(training_device(rank), non_blocking=True)
++            # wave_lengths = wave_lengths.to(training_device(rank), non_blocking=True)
+ 
+         # Calculate
+         with autocast(enabled=training_is_half):

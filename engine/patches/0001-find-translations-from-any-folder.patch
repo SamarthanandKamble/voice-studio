@@ -1,0 +1,22 @@
+diff --git a/i18n/i18n.py b/i18n/i18n.py
+index 9afa437..319ef8b 100644
+--- a/i18n/i18n.py
++++ b/i18n/i18n.py
+@@ -5,7 +5,7 @@ from tools.file_io import read_text
+ 
+ 
+ def load_language_list(language):
+-    return json.loads(read_text(f"./i18n/locale/{language}.json"))
++    return json.loads(read_text(os.path.join(os.path.dirname(__file__), "locale", f"{language}.json")))
+ 
+ 
+ class I18nAuto:
+@@ -14,7 +14,7 @@ class I18nAuto:
+             language = locale.getdefaultlocale()[
+                 0
+             ]  # getlocale can't identify the system's language ((None, None))
+-        if not os.path.exists(f"./i18n/locale/{language}.json"):
++        if not os.path.exists(os.path.join(os.path.dirname(__file__), "locale", f"{language}.json")):
+             language = "en_US"
+         self.language = language
+         self.language_map = load_language_list(language)
