@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { api, ApiError, type Me } from "./api";
+import { type CallHears, type NoticeLanguage } from "./audio/call";
 import {
   type Connection, type Heard, LiveSession, type Metrics, microphoneProblem, type Monitor,
 } from "./audio/live";
@@ -20,6 +21,12 @@ interface State {
   learning: boolean;
   heard: Heard | null;
   problem: string | null;
+  inCall: boolean;
+  callHears: CallHears;
+  noticePlaying: boolean;
+  startCall(deviceId: string, language: NoticeLanguage): Promise<void>;
+  stopCall(): Promise<void>;
+  setCallHears(hears: CallHears): void;
   loadMe(): Promise<void>;
   setMe(me: Me | null): void;
   startMicrophone(): Promise<void>;
@@ -32,12 +39,13 @@ interface State {
 const idle = {
   session: null, starting: false, connection: "closed" as Connection, loading: false,
   metrics: null, latencyMs: null, underflows: 0, learning: false, heard: null,
+  inCall: false, noticePlaying: false,
 };
 
 /** Small choices kept in this browser. */
 export const remembered = {
-  get: (key: "microphone" | "autostart") => localStorage.getItem(`studio.${key}`),
-  set: (key: "microphone" | "autostart", value: string) =>
+  get: (key: "microphone" | "autostart" | "notice") => localStorage.getItem(`studio.${key}`),
+  set: (key: "microphone" | "autostart" | "notice", value: string) =>
     localStorage.setItem(`studio.${key}`, value),
 };
 
@@ -48,6 +56,7 @@ export const useStudio = create<State>()((set, get) => ({
   target: null,
   monitor: "converted",
   problem: null,
+  callHears: "converted",
 
   async loadMe() {
     try {
@@ -80,6 +89,7 @@ export const useStudio = create<State>()((set, get) => ({
         learning: (learning) => set({ learning }),
         heard: (heard) => set({ heard }),
         problem: (problem) => set({ problem }),
+        notice: (noticePlaying) => set({ noticePlaying }),
         ended: (problem) => set({ ...idle, ...(problem ? { problem } : {}) }),
       });
       if (get().me?.id !== member) {
@@ -106,6 +116,28 @@ export const useStudio = create<State>()((set, get) => ({
   setMonitor(monitor) {
     get().session?.setMonitor(monitor);
     set({ monitor });
+  },
+
+  async startCall(deviceId, language) {
+    const { session, callHears } = get();
+    if (!session) return;
+    set({ problem: null });
+    try {
+      await session.startCall(deviceId, callHears, language);
+      set({ inCall: true });
+    } catch (error) {
+      set({ problem: `The call could not be connected. ${(error as Error).message}` });
+    }
+  },
+
+  async stopCall() {
+    await get().session?.stopCall();
+    set({ inCall: false });
+  },
+
+  setCallHears(callHears) {
+    get().session?.setCall(callHears);
+    set({ callHears });
   },
 
   dismiss: () => set({ problem: null }),

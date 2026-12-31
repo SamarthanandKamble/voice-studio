@@ -26,6 +26,7 @@ _ASTRA = (
     "f1b4d62dc9e71cae825133b83aad1dfa58d81478/astraf0/astraf0.pt"
 )
 _SHERPA = "https://github.com/k2-fsa/sherpa-onnx/releases/download/"
+_PYANNOTE = "https://huggingface.co/csukuangfj/sherpa-onnx-pyannote-segmentation-3-0/resolve/main/"
 
 # (address, path inside vendor/rvc, SHA-256 or None for small text files)
 RVC_FILES: list[tuple[str, str, str | None]] = [
@@ -49,6 +50,8 @@ SPEECH_FILES: list[tuple[str, str, str | None]] = [
     (_SHERPA + "speaker-recongition-models/wespeaker_en_voxceleb_resnet34_LM.onnx",
      "wespeaker_en_voxceleb_resnet34_LM.onnx",
      "ce2c5db3fb2c438f1d58de35577c951bc27ea0d41ef74968de4a480a1a59e39b"),
+    (_PYANNOTE + "model.onnx", "pyannote_segmentation_3_0.onnx",
+     "220ad67ca923bef2fa91f2390c786097bf305bceb5e261d4af67b38e938e1079"),
 ]  # fmt: skip
 
 

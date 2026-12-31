@@ -57,6 +57,7 @@ class UsableVoice(BaseModel):
     mine: bool
     model: str
     has_reference: bool
+    licence: str | None
 
 
 @router.get("/consent", response_model=ConsentStatement)
@@ -182,6 +183,7 @@ def voices(
             mine=p.member_id == member.id,
             model=f"{p.model_name} {p.model_version}",
             has_reference=p.reference_audio_path is not None,
+            licence=p.licence,
         )
         for p in usable_profiles(db, member)
     ]

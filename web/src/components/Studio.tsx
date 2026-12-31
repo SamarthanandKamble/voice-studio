@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import type { Voice } from "../api";
+import { isVirtual } from "../audio/call";
 import type { Connection, Monitor } from "../audio/live";
 import { remembered, useStudio } from "../store";
+import { CallPanel } from "./CallPanel";
 import { Compare } from "./Compare";
 import { useVoices, Voices } from "./Voices";
 import { Waveform } from "./Waveform";
@@ -20,6 +22,7 @@ export function Studio() {
   return (
     <main className="mx-auto max-w-6xl space-y-12 px-4 py-8 sm:px-8">
       <LivePanel voice={voice} />
+      <CallPanel voice={voice} />
       <Voices list={voices} />
       <Compare voice={voice} />
       <Timings />
@@ -95,7 +98,7 @@ function MicrophonePicker() {
     // Browsers name the microphones only once one has been allowed, hence the look per session.
     const look = async () => {
       const all = await navigator.mediaDevices.enumerateDevices();
-      setDevices(all.filter((d) => d.kind === "audioinput" && d.deviceId && d.deviceId !== "default"));
+      setDevices(all.filter((d) => d.kind === "audioinput" && d.deviceId && d.deviceId !== "default" && !isVirtual(d.label)));
     };
     void look();
     navigator.mediaDevices.addEventListener("devicechange", look);

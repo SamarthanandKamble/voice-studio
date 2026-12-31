@@ -75,6 +75,7 @@ class LiveManager:
         self._embedder: SpeakerEmbedder | None = None
         self.on_started: Callable[[], None] = lambda: None
         self.on_clips_saved: Callable[[], None] = lambda: None
+        self.on_learning_changed: Callable[[], None] = lambda: None
 
     # -- models ---------------------------------------------------------------------------------
 
@@ -345,6 +346,7 @@ class LiveManager:
             elif session.learner is None:
                 session.learner = self._new_learner(session.sample_rate, anchor)
             session.emit({"type": "learning", "on": session.learner is not None})
+        self.on_learning_changed()
 
     def _new_learner(self, sample_rate: int, anchor: np.ndarray | None) -> VoiceLearner:
         models, settings = self._settings.speech_model_dir, self._settings.learner()
@@ -379,6 +381,7 @@ class LiveManager:
                     self._settings.max_speech_s,
                 )  # fmt: skip
             self.on_clips_saved()
+            self.on_learning_changed()
             if total >= self._settings.max_speech_s:
                 self.refresh_learning(session.member_id)
         session.emit(

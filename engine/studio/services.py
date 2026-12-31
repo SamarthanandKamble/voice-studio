@@ -6,6 +6,7 @@ from fastapi.requests import HTTPConnection
 
 from studio.config import Settings, get_settings
 from studio.live import LiveManager
+from studio.meetings import MeetingManager
 from studio.storage import Storage, get_storage
 from studio.training import TrainingManager
 
@@ -15,13 +16,16 @@ class Services:
     settings: Settings
     storage: Storage
     live: LiveManager
+    meetings: MeetingManager
     training: TrainingManager
 
 
 def build_services() -> Services:
     settings, storage = get_settings(), get_storage()
     live = LiveManager(settings, storage)
-    return Services(settings, storage, live, TrainingManager(settings, storage, live))
+    meetings = MeetingManager(settings, storage, live)
+    training = TrainingManager(settings, storage, live, meetings)
+    return Services(settings, storage, live, meetings, training)
 
 
 def services(connection: HTTPConnection) -> Services:

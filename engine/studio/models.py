@@ -72,6 +72,9 @@ class VoiceProfile(Base):
     pitch_hz: Mapped[float | None]
     anchor: Mapped[bytes | None] = mapped_column(LargeBinary)
     """Speaker embedding used to keep other people's speech out of this profile."""
+    licence: Mapped[str | None] = mapped_column(String(300))
+    """Only for test voices, made from openly licensed recordings: the licence and whom to credit.
+    It stands in for the owner's consent, and lets every member use the voice."""
     speech_s: Mapped[float] = mapped_column(default=0.0)
     trained_speech_s: Mapped[float | None]
     train_progress: Mapped[float] = mapped_column(default=0.0)

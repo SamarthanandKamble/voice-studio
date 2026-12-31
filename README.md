@@ -23,7 +23,12 @@ yours. Everything runs on your own computer.
 
 That is the picture at the top. Wear headphones.
 
-### 5. Compare the result
+### 5. Use it in a call
+
+Works with any meeting app. The others always hear a notice that the voice is changed by AI.
+[How to set it up](docs/calls.md)
+
+### 6. Compare the result
 
 ![Play yourself, the converted voice and the real person](docs/screens/5-compare.png)
 
@@ -46,7 +51,7 @@ python -m studio            # then open http://127.0.0.1:8765
 |---|---|
 | Whole app in a browser, with recorded speech, on Linux | ✅ |
 | Engine on a MacBook Air M5, with recorded speech: about ⅓ second of delay before headphones | ✅ |
-| Real microphone, full-length training in the app, Windows | Not yet |
+| Real calls, real microphone, full-length training in the app, Windows | Not yet |
 
 More: [how it works, setup notes and tests](docs/how-it-works.md)
 

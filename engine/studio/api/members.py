@@ -149,7 +149,14 @@ def others(
     """Names only, so a member can choose whom to share their voice with. Guests cannot use one."""
     guests = select(Invitation.guest_id)
     rows = db.scalars(
-        select(Member).where(Member.id != member.id, Member.id.not_in(guests)).order_by(Member.name)
+        select(Member)
+        .join(VoiceProfile)
+        .where(
+            Member.id != member.id,
+            Member.id.not_in(guests),
+            VoiceProfile.licence.is_(None),  # not a person here
+        )
+        .order_by(Member.name)
     )
     return [OtherMember(id=m.id, name=m.name, voice_status=m.profile.profile_status) for m in rows]
 
@@ -157,6 +164,7 @@ def others(
 def remove_member(db: Session, parts: Services, member: Member) -> None:
     remove_voice(db, parts, member)
     parts.live.close_for(member.id)
+    parts.meetings.close_for(member.id)
     db.delete(member)
     db.commit()
 

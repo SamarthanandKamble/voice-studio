@@ -10,6 +10,7 @@ from sqlalchemy import select
 from studio.config import Settings
 from studio.db import session_factory
 from studio.live import LiveManager
+from studio.meetings import MeetingManager
 from studio.models import ProfileStatus, VoiceProfile
 from studio.profiles import has_consent
 from studio.storage import Storage
@@ -21,8 +22,11 @@ _CHECK_EVERY_S = 10.0
 
 
 class TrainingManager:
-    def __init__(self, settings: Settings, storage: Storage, live: LiveManager) -> None:
+    def __init__(
+        self, settings: Settings, storage: Storage, live: LiveManager, meetings: MeetingManager
+    ) -> None:
         self._settings, self._storage, self._live = settings, storage, live
+        self._meetings = meetings
         self._trainer = VoiceTrainer(
             settings.rvc_dir, settings.train_epochs, settings.train_batch_size
         )
@@ -60,7 +64,7 @@ class TrainingManager:
 
     def waiting_for(self) -> str | None:
         """Why a voice with enough speech is not being trained right now."""
-        if self._live.active:
+        if self._live.active or self._meetings.active:
             return "live_session"
         if not self._settings.train_on_battery and not on_mains_power():
             return "power"
@@ -98,7 +102,9 @@ class TrainingManager:
             self._current = profile_id
             self._stop.clear()
             self._idle.clear()
-        if self._live.active:  # a session may have started just before the flag was cleared
+        if (
+            self._live.active or self._meetings.active
+        ):  # a session may have started just before the flag was cleared
             self._stop.set()
         power = threading.Thread(target=self._watch_power, daemon=True)
         power.start()

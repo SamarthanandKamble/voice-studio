@@ -37,6 +37,10 @@ export function MyVoicePage() {
       {voice.consent && (
         <section className="space-y-4">
           <h2>Who may use your voice</h2>
+          <p className="text-soft">
+            They can speak with it here and in online calls. Calls always hear a notice that the
+            voice is changed by AI.
+          </p>
           {members.length === 0 ? (
             <p className="text-soft">Nobody else has a profile on this computer yet.</p>
           ) : (

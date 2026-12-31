@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from studio import guest
-from studio.api import invitations, live, members, voices
+from studio.api import invitations, live, meetings, members, voices
 from studio.config import ENGINE_DIR, PAGE_DIR, get_settings
 from studio.security import PAGE_HEADERS, origin_allowed
 from studio.services import build_services
@@ -35,6 +35,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     with guest.listening(settings, app.state.services):
         yield
     app.state.services.live.close_all()
+    app.state.services.meetings.close_all()
     app.state.services.training.shutdown()
 
 
@@ -43,7 +44,7 @@ app = FastAPI(title="Voice Studio engine", version="0.2.0", lifespan=lifespan)
 app.add_middleware(
     TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", get_settings().host]
 )
-for module in (members, voices, invitations, live):
+for module in (members, voices, invitations, live, meetings):
     app.include_router(module.router, prefix="/api")
 
 

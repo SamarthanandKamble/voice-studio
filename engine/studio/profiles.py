@@ -1,7 +1,6 @@
 """The rules for voice profiles: consent, who may use a voice, and deletion."""
 
 import uuid
-from typing import Any
 
 import numpy as np
 from sqlalchemy import delete, select
@@ -20,20 +19,23 @@ from studio.storage import Storage
 from studio.voice.learner import Clip
 from studio.voice.speech import encode
 
-CONSENT_VERSION = "2026-12-31"
+CONSENT_VERSION = "2026-12-31-calls"
 CONSENT_TEXT = (
     "I agree that while I am signed in and my microphone is on in this app, it may keep "
     "recordings of my own voice and learn from them, so that members I choose can speak with an "
-    "AI version of my voice. My recordings and voice stay on this computer. The app shows when "
-    "it is learning, and I can pause it, or delete my recordings and voice, at any time. This is "
-    "my own voice."
+    "AI version of my voice, also in online calls. People in a call are told that the voice is "
+    "changed by AI. My recordings and voice stay on this computer. The app shows when it is "
+    "learning, and I can pause it, or delete my recordings and voice, at any time. This is my own "
+    "voice."
 )
-GUEST_CONSENT_VERSION = "2026-12-31-guest"
+GUEST_CONSENT_VERSION = "2026-12-31-meetings"
 GUEST_CONSENT_TEXT = (
-    "I agree that while my microphone is on in this page, recordings of my own voice are sent to "
-    "{inviter}'s computer and kept there to learn my voice, so that {inviter} can speak with an AI "
-    "version of it. The recordings are deleted once my voice is built. I can stop at any time, and "
-    "delete my recordings and voice with this link. This is my own voice."
+    "I agree that {inviter} may keep recordings of my own voice on their computer and learn from "
+    "them, so that {inviter} can speak with an AI version of my voice, also in online calls. The "
+    "recordings come from this page while my microphone is on here, and from meetings I am in "
+    "with {inviter} while they have learning turned on. People in a call are told that the voice "
+    "is changed by AI. The recordings are deleted once my voice is built. With this link I can "
+    "pause learning, or delete my recordings and voice, at any time. This is my own voice."
 )
 
 
@@ -41,16 +43,18 @@ class NotAllowedError(Exception):
     pass
 
 
-def has_consent(db: Session, member_id: uuid.UUID) -> bool:
-    return db.scalar(_active_consent(member_id).with_only_columns(Consent.id).limit(1)) is not None
-
-
-def _active_consent(member_id: uuid.UUID) -> Any:
-    return select(Consent).where(
+def has_consent(
+    db: Session,
+    member_id: uuid.UUID,
+    *versions: str,
+) -> bool:
+    """Whether they agree today, to any of these statements. Older statements do not count."""
+    agreed = select(Consent.id).where(
         Consent.member_id == member_id,
         Consent.withdrawn_at.is_(None),
-        Consent.statement_version.in_([CONSENT_VERSION, GUEST_CONSENT_VERSION]),
+        Consent.statement_version.in_(versions or (CONSENT_VERSION, GUEST_CONSENT_VERSION)),
     )
+    return db.scalar(agreed.limit(1)) is not None
 
 
 def give_consent(db: Session, member: Member, version: str = CONSENT_VERSION) -> None:
@@ -94,7 +98,9 @@ def usable_profiles(db: Session, member: Member) -> list[VoiceProfile]:
             .join(Member)
             .where(
                 VoiceProfile.weights_path.is_not(None),
-                (VoiceProfile.member_id == member.id) | VoiceProfile.id.in_(allowed),
+                (VoiceProfile.member_id == member.id)
+                | VoiceProfile.id.in_(allowed)
+                | VoiceProfile.licence.is_not(None),
             )
             .order_by(Member.name)
         )
@@ -104,7 +110,7 @@ def usable_profiles(db: Session, member: Member) -> list[VoiceProfile]:
 def usable_profile(db: Session, member: Member, profile_id: uuid.UUID) -> VoiceProfile:
     """The check that guards every use of a voice."""
     profile = next((p for p in usable_profiles(db, member) if p.id == profile_id), None)
-    if profile is None or not has_consent(db, profile.member_id):
+    if profile is None or not (profile.licence or has_consent(db, profile.member_id)):
         raise NotAllowedError("You are not allowed to use this voice, or it is not ready yet.")
     return profile
 

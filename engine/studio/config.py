@@ -8,6 +8,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from studio.voice.converter import LiveSettings
 from studio.voice.learner import LearnerSettings
+from studio.voice.meeting import MeetingSettings
 
 ENGINE_DIR = Path(__file__).resolve().parent.parent
 PAGE_DIR = ENGINE_DIR.parent / "web" / "dist"
@@ -70,6 +71,9 @@ class Settings(BaseSettings):
             index_rate=self.index_rate,
             gate_dbfs=self.gate_dbfs,
         )
+
+    def meeting(self) -> MeetingSettings:
+        return MeetingSettings(similarity_min=self.speaker_similarity_min)
 
     def learner(self) -> LearnerSettings:
         return LearnerSettings(similarity_min=self.speaker_similarity_min)

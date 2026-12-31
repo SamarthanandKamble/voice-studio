@@ -26,6 +26,29 @@ async function open(recording) {
   // The page may not fetch its own recordings, so keep them here to look at later.
   await page.addInitScript(() => {
     window.recordings = {};
+    // The test browser has pretend speakers. Present one as the virtual microphone for calls.
+    const list = navigator.mediaDevices.enumerateDevices.bind(navigator.mediaDevices);
+    navigator.mediaDevices.enumerateDevices = async () => {
+      const devices = await list();
+      const output = devices.findLast((d) => d.kind === "audiooutput" && d.label);
+      return devices.map((d) => d === output
+        ? { kind: d.kind, deviceId: d.deviceId, groupId: d.groupId, label: "BlackHole 2ch (Virtual)" }
+        : d);
+    };
+    // Listen in on whatever is sent straight to the device.
+    const connect = AudioNode.prototype.connect;
+    AudioNode.prototype.connect = function (to, ...rest) {
+      if (to instanceof AudioDestinationNode) {
+        window.device ??= Object.assign(to.context.createAnalyser(), { fftSize: 32768 });
+        connect.call(this, window.device);
+      }
+      return connect.call(this, to, ...rest);
+    };
+    window.level = () => {
+      const data = new Float32Array(window.device.fftSize);
+      window.device.getFloatTimeDomainData(data);
+      return Math.sqrt(data.reduce((sum, v) => sum + v * v, 0) / data.length);
+    };
     const create = URL.createObjectURL;
     URL.createObjectURL = (blob) => {
       const url = create.call(URL, blob);
@@ -91,10 +114,26 @@ await shot(asha, "4-ready");
 await click(ravi, "Use this voice");
 await click(ravi, "Start microphone");
 await see(ravi, "Converting live", 90_000);
+
+await ravi.getByRole("button", { name: "My own voice" }).first().click(); // for the headphones only
+await click(ravi, "Send to call");
+await see(ravi, "The call is hearing the AI notice");
+await ravi.waitForTimeout(1500);
+assert.ok(await ravi.evaluate(() => window.level()) > 0.01, "the notice is silent");
+await see(ravi, /The call hears Asha .*, AI-converted/);
+await ravi.waitForFunction(() => window.level() > 0.01, null, { timeout: 15_000 });
+assert.match(
+  await ravi.evaluate(async () => {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    return devices.find((d) => d.deviceId === window.device.context.sinkId)?.label ?? "default";
+  }),
+  /BlackHole/,
+);
+await shot(ravi, "call");
 await click(ravi, "Record a sample");
 await ravi.waitForTimeout(6000);
 await ravi.getByRole("button", { name: /Stop recording/ }).click();
-await see(ravi, /, AI-converted$/);
+await ravi.getByRole("button", { name: /, AI-converted$/ }).waitFor();
 await shot(ravi, "5-studio");
 await ravi.setViewportSize({ width: 390, height: 844 });
 await shot(ravi, "6-phone");
@@ -124,6 +163,11 @@ console.log("Timings:", (await ravi.locator("dl > div").allInnerTexts()).map((t)
 await click(asha, "Stop sharing");
 await see(ravi, "This voice is no longer available.");
 await see(ravi, "No voice chosen");
+await see(ravi, "The call hears nothing until then");
+await ravi.waitForTimeout(1500);
+assert.equal(await ravi.evaluate(() => window.level()), 0, "the call still hears something");
+await click(ravi, "Stop sending to call");
+await see(ravi, "Send to call");
 
 await ravi.setViewportSize({ width: 1280, height: 900 });
 await leave(ravi);
