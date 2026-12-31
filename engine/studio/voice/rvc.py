@@ -100,6 +100,8 @@ class RvcRuntime:
             import faiss
 
             faiss_index = faiss.deserialize_index(np.frombuffer(index, dtype=np.uint8))
+            # With one cluster searched, a small one yields too few matches and RVC skips the block.
+            faiss.extract_index_ivf(faiss_index).nprobe = 4
             vectors = faiss_index.reconstruct_n(0, faiss_index.ntotal)
         return Voice(key, net, int(config[-1]), faiss_index, vectors, median_pitch_hz)
 

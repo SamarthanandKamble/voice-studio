@@ -109,13 +109,14 @@ class LiveManager:
     def open(self, member_id: uuid.UUID, sample_rate: int, send: Send) -> LiveSession:
         """The microphone is on. Conversion starts only once a voice is chosen."""
         self._drop_expired()
-        session = LiveSession(member_id, sample_rate, send)
+        session = LiveSession(member_id, sample_rate, None)
         with self._lock:
             if len(self._sessions) >= self._settings.max_live_sessions:
                 raise BusyError("Another live session is already running on this computer.")
             self._sessions[session.id] = session
         self.on_started()
         self.refresh_learning(member_id)
+        session.send = send  # from here on, so that `ready` is the first thing the page hears
         for work in (self._convert_loop, self._learn_loop):
             threading.Thread(target=work, args=(session,), daemon=True).start()
         return session

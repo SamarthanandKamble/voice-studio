@@ -1,19 +1,15 @@
 """The voice code with its real models. Uses openly licensed FLEURS clips (CC-BY-4.0)."""
 
-from pathlib import Path
-
 import numpy as np
 import pytest
-import soundfile as sf
 import soxr
 
 from studio.config import get_settings
 from studio.voice.converter import LiveSettings, StreamConverter
 from studio.voice.learner import LearnerSettings, Verdict, VoiceLearner
 from studio.voice.speech import SpeakerEmbedder, SpeechSegmenter
+from tests.samples import RATE, base_voice, speech
 
-RATE = 48_000
-CLIPS = Path(__file__).parent / "clips"
 settings = get_settings()
 pytestmark = [
     pytest.mark.models,
@@ -21,11 +17,6 @@ pytestmark = [
         not (settings.speech_model_dir / "silero_vad.onnx").is_file(), reason="models missing"
     ),
 ]
-
-
-def speech(name: str) -> np.ndarray:
-    audio, rate = sf.read(CLIPS / f"{name}.flac", dtype="float32")
-    return soxr.resample(audio, rate, RATE)
 
 
 def quiet(seconds: float) -> np.ndarray:
@@ -80,24 +71,6 @@ def test_very_quiet_speech_is_not_learned(embedder):
 
 
 # -- conversion --------------------------------------------------------------------------------
-
-
-def base_voice(rvc_dir: Path) -> bytes:
-    """RVC's own pretrained speaker, packed as a voice file. A real voice, but nobody's here."""
-    import io
-
-    import torch
-
-    saved = torch.load(
-        rvc_dir / "assets" / "pretrained_v2" / "f0G40k.pth", map_location="cpu", weights_only=True
-    )
-    weight = {k: v.half() for k, v in saved["model"].items() if "enc_q" not in k}
-    resblocks = [[1, 3, 5], [1, 3, 5], [1, 3, 5]]
-    config = [1025, 32, 192, 192, 768, 2, 6, 3, 0, "1", [3, 7, 11], resblocks,
-              [10, 10, 2, 2], 512, [16, 16, 4, 4], 109, 256, 40_000]  # fmt: skip
-    buffer = io.BytesIO()
-    torch.save({"weight": weight, "config": config, "version": "v2", "f0": 1}, buffer)
-    return buffer.getvalue()
 
 
 @pytest.fixture(scope="module")

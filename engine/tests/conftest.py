@@ -9,6 +9,8 @@ os.environ["SECRET_KEY"] = "test-signing-key-that-is-long-enough"
 os.environ["STORAGE_KEY"] = base64.b64encode(bytes(32)).decode()
 os.environ["AUTO_TRAIN"] = "false"
 os.environ["RESUME_SECONDS"] = "1"
+os.environ["BLOCK_MS"] = "500"  # a plain CPU keeps up with this
+os.environ["DEVICE"] = "cpu"
 
 import uuid
 from collections.abc import Iterator
