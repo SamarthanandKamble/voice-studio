@@ -3,12 +3,12 @@
 Speak in another member's voice, live. Members agree once, the app learns their voice while they
 use it, and each owner chooses who may speak with it. Everything runs on the member's own computer.
 
-**Status:** the engine (Phase 2) works and is tested with recorded speech on Linux. The web page
-(Phase 3) is not built yet. The engine has not yet been run on macOS or Windows.
+**Status:** the engine and the web page work, and are tested with recorded speech in Chromium on
+Linux. They have not yet been run on macOS or Windows, or with a real microphone.
 
-## Run the engine
+## Run it
 
-Needs Python 3.12, Git and about 4 GB of disk. A GPU is needed to convert at 160 ms blocks: Apple
+Needs Python 3.12, Node.js 22, Git and about 4 GB of disk. A GPU is needed to convert at 160 ms blocks: Apple
 silicon or NVIDIA. Without one, set `BLOCK_MS=500` and expect about a second of delay.
 
 ```bash
@@ -16,8 +16,11 @@ cd engine
 python3.12 -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -e .
 python -m scripts.setup     # downloads RVC and its models (about 420 MB), checksums verified
-python -m studio            # http://127.0.0.1:8765
+(cd ../web && npm ci && npm run build)
+python -m studio            # then open http://127.0.0.1:8765
 ```
+
+Build the page before starting the engine, which serves it. Wear headphones when you speak.
 
 On Windows with an NVIDIA card, install PyTorch 2.7.1 for CUDA first, from
 https://pytorch.org/get-started/previous-versions/. AMD and Intel cards are not supported yet.
@@ -40,6 +43,10 @@ install a database server.
 | Live sessions, reconnecting, metrics | `studio/live.py` |
 | Consent, sharing and deletion rules | `studio/profiles.py` |
 | HTTP and WebSocket interface | `studio/api/` |
+| The page: microphone, connection and playback | `web/src/audio/` |
+| The page: screens | `web/src/components/` |
+
+Paths starting with `studio/` are in `engine/`.
 
 Audio travels over one WebSocket, `/api/live`. The messages are described in `studio/api/live.py`
 and the binary frames in `studio/voice/chunks.py`.
@@ -64,6 +71,11 @@ python -m scripts.try_live tests/clips/hi_male.flac tests/clips/hi_female.flac o
 `try_live` runs the whole path against a running engine: consent, learning, training, sharing and
 live conversion. Start that engine with `TRAINING_SPEECH_S=14 TRAIN_EPOCHS=2`.
 
+For the page, in `web/`: `npm test`, `npm run lint` and `npm run build`. `node e2e/try_page.mjs`
+goes through the whole page in Chromium, with recorded speech as the microphone, against an engine
+started as above. `npm run dev` serves the page with live reload while the engine runs.
+
 ## Licences
 
-RVC, its pretrained models and AstraF0 are MIT. The test clips are Google FLEURS, CC-BY-4.0.
+RVC, its pretrained models and AstraF0 are MIT. The test clips are Google FLEURS, CC-BY-4.0. The
+Figtree font is under the SIL Open Font License 1.1.

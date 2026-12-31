@@ -269,6 +269,7 @@ class LiveManager:
             if item is None:
                 return False
             audio, captured_ms = item
+            captured_ms = max(0, round(captured_ms - session.converter.held_back_ms))
             result = session.converter.process(audio)
             sequence, session.out_sequence = session.out_sequence, session.out_sequence + 1
             waiting, dropped = session.buffer.waiting, session.buffer.dropped

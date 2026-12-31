@@ -67,7 +67,10 @@ class StreamConverter:
         self._block_16k = self.block // hop * 160
         self._fade = min(round(settings.crossfade_ms / 10), 4) * hop
         extra = round(settings.context_ms / 10) * hop
-        total = extra + round(settings.crossfade_ms / 10) * hop + hop + self.block
+        held_back = round(settings.crossfade_ms / 10) * hop + hop
+        self.held_back_ms = 1000 * held_back / sample_rate
+        """Each block's sound starts this much before the block: it is kept for the crossfade."""
+        total = extra + held_back + self.block
         self._skip_head = extra // hop
         self._return_length = (self.block + self._fade + hop) // hop
 

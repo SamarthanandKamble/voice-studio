@@ -1,0 +1,44 @@
+@import "tailwindcss";
+@import "@fontsource-variable/figtree";
+
+@theme {
+  --font-sans: "Figtree Variable", system-ui, "Nirmala UI", "Kohinoor Devanagari", sans-serif;
+  --color-page: var(--page);
+  --color-ink: var(--ink);
+  --color-soft: var(--soft);
+  --color-line: var(--line);
+  --color-raised: var(--raised);
+  --color-voice: var(--voice);
+  --color-voice-ink: var(--voice-ink);
+  --color-alert: var(--alert);
+}
+
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#ffffff, #0f1110);
+  --raised: light-dark(#f3f4f3, #1a1d1b);
+  --ink: light-dark(#111312, #f1f4f2);
+  --soft: light-dark(#59605c, #a3aca7);
+  --line: light-dark(#d9dddb, #303632);
+  --voice: light-dark(#b8f5d0, #174a30);
+  --voice-ink: light-dark(#063d22, #b8f5d0);
+  --alert: light-dark(#b3261e, #ff9d94);
+}
+
+@layer base {
+  body { @apply bg-page text-ink font-sans text-base antialiased; }
+  h1, h2 { @apply font-bold tracking-tight text-balance; }
+  h2 { @apply text-xl; }
+  button, select, input, a { @apply outline-offset-2 focus-visible:outline-2 focus-visible:outline-ink; }
+  button { @apply cursor-pointer disabled:cursor-not-allowed; }
+}
+
+@layer components {
+  .button {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-lg border border-line px-4 font-semibold hover:bg-raised disabled:opacity-50;
+  }
+  .bg-voice .button:not(.button-main) { @apply border-voice-ink/40 hover:bg-voice-ink/10; }
+  .button-main { @apply border-ink bg-ink text-page hover:bg-ink/85; }
+  .button-alert { @apply border-alert text-alert; }
+  .field { @apply min-h-11 w-full rounded-lg border border-line bg-page px-3 text-base; }
+}
