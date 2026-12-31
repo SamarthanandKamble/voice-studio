@@ -4,6 +4,7 @@ import { type CallHears, type NoticeLanguage } from "./audio/call";
 import {
   type Connection, type Heard, LiveSession, type Metrics, microphoneProblem, type Monitor,
 } from "./audio/live";
+import { useMeeting } from "./meeting";
 
 interface State {
   /** undefined while it is not known yet. */
@@ -70,6 +71,7 @@ export const useStudio = create<State>()((set, get) => ({
   setMe(me) {
     if (me === null) {
       get().stopMicrophone();
+      useMeeting.getState().stop();
       set({ target: null, problem: null });
     }
     set({ me });

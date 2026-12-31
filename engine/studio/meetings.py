@@ -64,6 +64,10 @@ class MeetingManager:
     def active(self) -> bool:
         return self._meeting is not None
 
+    def listens_for(self, friend_id: uuid.UUID) -> bool:
+        meeting = self._meeting
+        return meeting is not None and friend_id in meeting.friends
+
     def open(
         self, member_id: uuid.UUID, sample_rate: int, send: Callable[[dict[str, Any]], None]
     ) -> Meeting:

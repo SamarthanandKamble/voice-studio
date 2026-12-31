@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, type MyVoice, type Statement } from "../api";
 import { useAction, usePolled } from "../hooks";
 import { remembered, useStudio } from "../store";
-import { Avatar, DangerButton, Problem, Progress } from "./bits";
+import { Avatar, DangerButton, minutes, Problem, Progress } from "./bits";
 
 export function MyVoicePage() {
   const load = useCallback(() => Promise.all([api.myVoice(), api.members()]), []);
@@ -131,8 +131,6 @@ function Agree({ busy, act }: { busy: boolean; act: Act }) {
     </div>
   );
 }
-
-const minutes = (seconds: number) => `${(Math.floor(seconds / 6) / 10).toFixed(1)}`;
 
 function Status({ voice, busy, act }: { voice: MyVoice; busy: boolean; act: Act }) {
   const { session, starting, learning, startMicrophone } = useStudio();

@@ -30,6 +30,25 @@ export interface Voice {
   /** Set for test voices made from openly licensed recordings. */
   licence: string | null;
 }
+export interface Invitation {
+  id: string;
+  name: string;
+  agreed: boolean;
+  /** They said a few words, so the app can recognise them in a meeting. */
+  known: boolean;
+  paused: boolean;
+  expired: boolean;
+  expires_at: string;
+  voice_status: MyVoice["status"];
+  training_progress: number;
+  speech_seconds: number;
+  needed_seconds: number;
+}
+export interface Invitations {
+  /** Links are off until this computer has an address that friends can reach. */
+  enabled: boolean;
+  items: Invitation[];
+}
 export interface Statement {
   version: string;
   text: string;
@@ -44,7 +63,7 @@ export class ApiError extends Error {
   }
 }
 
-async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
+export async function call<T>(method: string, path: string, body?: unknown): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`/api${path}`, {
@@ -84,5 +103,9 @@ export const api = {
   share: (id: string) => call<void>("PUT", `/my-voice/shared-with/${id}`),
   unshare: (id: string) => call<void>("DELETE", `/my-voice/shared-with/${id}`),
   voices: () => call<Voice[]>("GET", "/voices"),
+  invitations: () => call<Invitations>("GET", "/invitations"),
+  invite: (name: string) => call<{ link: string }>("POST", "/invitations", { name }),
+  newLink: (id: string) => call<{ link: string }>("POST", `/invitations/${id}/link`),
+  uninvite: (id: string) => call<void>("DELETE", `/invitations/${id}`),
   referenceUrl: (profileId: string) => `/api/voices/${profileId}/reference`,
 };

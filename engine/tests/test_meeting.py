@@ -110,6 +110,7 @@ def test_pausing_or_deleting_ends_it_during_the_meeting(links_on, person):  # no
     meera, dev = Friend(asha, "hi_female"), Friend(asha, "hi_male")
     with meeting(asha) as socket:
         start(socket)
+        assert meera.page.get("/api/state").json()["in_meeting"]  # the friend can see it too
         assert meera.page.put("/api/paused", json={"paused": True}).status_code == 204
         assert names(socket.receive_json()) == [str(dev.id)]
         assert dev.page.delete("/api/me").status_code == 204

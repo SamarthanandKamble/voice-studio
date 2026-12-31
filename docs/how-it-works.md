@@ -5,6 +5,8 @@
 | Converts one stream, block by block, with a crossfade | `studio/voice/converter.py` |
 | Loads RVC and voices | `studio/voice/rvc.py` |
 | Keeps the member's own speech, drops everyone else's | `studio/voice/learner.py` |
+| Picks agreed friends out of a meeting, drops everyone else | `studio/voice/meeting.py`, `studio/meetings.py` |
+| The separate door for friends with a private link | `studio/guest.py` |
 | Trains in the background, stoppable at any moment | `studio/voice/trainer.py`, `studio/training.py` |
 | Live sessions, reconnecting, metrics | `studio/live.py` |
 | Consent, sharing and deletion rules | `studio/profiles.py` |

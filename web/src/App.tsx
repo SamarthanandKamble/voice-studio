@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { api } from "./api";
 import { Problem } from "./components/bits";
+import { Friends } from "./components/Friends";
 import { MyVoicePage } from "./components/MyVoicePage";
 import { SignIn } from "./components/SignIn";
 import { Studio } from "./components/Studio";
 import { useAction } from "./hooks";
+import { useMeeting } from "./meeting";
 import { usePlayer } from "./player";
 import { remembered, useStudio } from "./store";
 
@@ -30,8 +32,9 @@ export function App() {
 }
 
 function Home({ name }: { name: string }) {
-  const [page, setPage] = useState<"studio" | "voice">("studio");
+  const [page, setPage] = useState<"studio" | "friends" | "voice">("studio");
   const { session, learning, problem, dismiss, setMe, startMicrophone } = useStudio();
+  const meeting = useMeeting();
   const { error, run } = useAction();
 
   useEffect(() => {
@@ -45,7 +48,7 @@ function Home({ name }: { name: string }) {
       <header className="sticky top-0 z-10 border-b border-line bg-page">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 px-4 py-2 sm:px-8">
           <nav aria-label="Pages" className="flex grow gap-5">
-            {([["studio", "Studio"], ["voice", "My voice"]] as const).map(([key, label]) => (
+            {([["studio", "Studio"], ["friends", "Friends"], ["voice", "My voice"]] as const).map(([key, label]) => (
               <button
                 key={key} type="button" aria-current={page === key ? "page" : undefined}
                 onClick={() => setPage(key)}
@@ -59,6 +62,12 @@ function Home({ name }: { name: string }) {
             <p role="status" className="flex items-center gap-2 font-semibold">
               <span aria-hidden className="size-2.5 rounded-full bg-alert" />
               {learning ? "Microphone on, learning your voice" : "Microphone on"}
+            </p>
+          )}
+          {meeting.capture && (
+            <p role="status" className="flex items-center gap-2 font-semibold">
+              <span aria-hidden className={`size-2.5 rounded-full ${meeting.paused ? "bg-soft" : "bg-alert"}`} />
+              {meeting.paused ? "Meeting learning paused" : "Learning from a meeting"}
             </p>
           )}
           <div className="flex min-w-0 items-center gap-4">
@@ -77,7 +86,9 @@ function Home({ name }: { name: string }) {
           <Problem {...(problem ? { onClose: dismiss } : {})}>{problem ?? error}</Problem>
         </div>
       )}
-      {page === "studio" ? <Studio /> : <MyVoicePage />}
+      {page === "studio" && <Studio />}
+      {page === "friends" && <Friends />}
+      {page === "voice" && <MyVoicePage />}
     </>
   );
 }

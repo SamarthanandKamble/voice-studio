@@ -3,6 +3,8 @@ import { usePlayer } from "../player";
 
 const TINTS = ["#ffd7a8", "#bfe0ff", "#f6c6dd", "#d9d0ff", "#c9eba6", "#ffe58a"];
 
+export const minutes = (seconds: number) => (Math.floor(seconds / 6) / 10).toFixed(1);
+
 export function Avatar({ name }: { name: string }) {
   const sum = [...name].reduce((total, letter) => total + letter.codePointAt(0)!, 0);
   const letters = name.trim().split(/\s+/).slice(0, 2).map((word) => [...word][0]);

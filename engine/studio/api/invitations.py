@@ -38,6 +38,10 @@ class InvitationOut(BaseModel):
     id: uuid.UUID
     name: str
     agreed: bool
+    known: bool
+    """They said a few words, so the app can recognise them in a meeting."""
+    paused: bool
+    training_progress: float
     expired: bool
     expires_at: datetime
     voice_status: str
@@ -91,6 +95,9 @@ def listed(member: Member = Depends(current_member), db: Session = Depends(get_d
                 id=i.id,
                 name=i.guest.name,
                 agreed=agreed,
+                known=i.guest.profile.anchor is not None,
+                paused=i.guest.profile.learning_paused,
+                training_progress=i.guest.profile.train_progress,
                 expired=not agreed and i.expires_at <= now(),
                 expires_at=i.expires_at,
                 voice_status=i.guest.profile.profile_status,

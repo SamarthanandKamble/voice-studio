@@ -38,6 +38,7 @@ from studio.storage import signing_key
 logger = logging.getLogger(__name__)
 COOKIE = "voice_studio_guest"
 _AUDIENCE = "guest"  # keeps a guest's cookie from ever passing as a member's
+_MAX_BODY = 10_000
 _LINK_ENDED = "This link has ended. Ask your friend for a new one."
 
 app = FastAPI(title="Voice Studio private links", docs_url=None, redoc_url=None, openapi_url=None)
@@ -52,6 +53,14 @@ def _same_page(connection: HTTPConnection, *, required: bool) -> bool:
     return (origin is None and not required) or origin == get_settings().public_address
 
 
+def _small(request: Request) -> bool:
+    """Nothing here needs more than a few lines, so a stranger cannot fill the memory."""
+    size = request.headers.get("content-length", "0")
+    return (
+        "transfer-encoding" not in request.headers and size.isdecimal() and int(size) <= _MAX_BODY
+    )
+
+
 @app.middleware("http")
 async def _guard(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
     response: Response
@@ -59,6 +68,8 @@ async def _guard(request: Request, call_next: Callable[[Request], Awaitable[Resp
         response = JSONResponse({"detail": "Unknown address."}, 400)
     elif request.method not in ("GET", "HEAD") and not _same_page(request, required=True):
         response = JSONResponse({"detail": "This page may not do that."}, 403)
+    elif not _small(request):
+        response = JSONResponse({"detail": "Too much was sent."}, 413)
     else:
         response = await call_next(request)
     response.headers.update(PAGE_HEADERS)
@@ -112,6 +123,10 @@ class State(BaseModel):
     statement_version: str
     status: str
     paused: bool
+    known: bool
+    """The app has heard enough here to recognise them in a meeting."""
+    in_meeting: bool
+    """The inviter is learning from a meeting right now, and this friend's speech is kept."""
     speech_seconds: float
     needed_seconds: float
 
@@ -136,7 +151,9 @@ def enter(body: Entry, response: Response, db: Session = Depends(get_db)) -> Non
 
 @app.get("/api/state", response_model=State)
 def state(
-    invitation: Invitation = Depends(current_invitation), db: Session = Depends(get_db)
+    invitation: Invitation = Depends(current_invitation),
+    db: Session = Depends(get_db),
+    parts: Services = Depends(services),
 ) -> State:
     profile, inviter = invitation.guest.profile, invitation.inviter.name
     return State(
@@ -147,6 +164,8 @@ def state(
         statement_version=GUEST_CONSENT_VERSION,
         status=profile.profile_status,
         paused=profile.learning_paused,
+        known=profile.anchor is not None,
+        in_meeting=parts.meetings.listens_for(invitation.guest_id),
         speech_seconds=profile.speech_s,
         needed_seconds=get_settings().training_speech_s,
     )

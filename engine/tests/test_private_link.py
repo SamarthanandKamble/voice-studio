@@ -86,6 +86,13 @@ def test_the_door_opens_only_with_the_link(links_on, person):
     assert stranger.get("/api/state").status_code == 401
 
 
+def test_a_stranger_cannot_send_large_requests(links_on):
+    stranger = visitor()
+    assert stranger.post("/api/session", content=b"x" * 20_000).status_code == 413
+    endless = (b"x" for _ in range(3))
+    assert stranger.post("/api/session", content=endless).status_code == 413
+
+
 def test_a_friends_cookie_does_not_open_the_app(links_on, person):
     _, token = invite(person())
     friend, app_visitor = visitor(token), person().http
