@@ -135,6 +135,32 @@ def test_taking_back_permission_stops_the_voice_mid_sentence(pair):
         assert page.audio == []
 
 
+def test_a_slow_computer_skips_audio_instead_of_falling_ever_further_behind(pair, monkeypatch):
+    from studio.voice.converter import StreamConverter
+
+    owner, friend = pair
+    convert = StreamConverter.process
+
+    def slowly(self, audio):
+        time.sleep(1.0)
+        return convert(self, audio)
+
+    with connect(friend) as socket:
+        page = Page(socket)
+        page.start()
+        page.choose(owner.profile_id)
+        page.until("target_ready")
+        monkeypatch.setattr(StreamConverter, "process", slowly)
+        audio = np.tile(speech("en_male"), 2)
+        for start in range(0, RATE * 5, RATE // 2):
+            page.speak(audio[start : start + RATE // 2])
+            time.sleep(0.4)
+        assert page.until("metrics")["type"] == "metrics"
+        while (event := page.until("metrics"))["dropped_chunks"] == 0:
+            pass
+        assert event["buffer_ms"] <= 1000
+
+
 def test_a_dropped_connection_can_be_resumed_but_not_by_someone_else(pair, parts):
     owner, friend = pair
     with connect(friend) as socket:

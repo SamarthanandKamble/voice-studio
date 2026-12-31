@@ -163,9 +163,10 @@ class LiveManager:
             self.close(session)
 
     def push(self, session: LiveSession, frame: MicFrame) -> None:
-        with session.lock:
-            if session.buffer is not None:
-                session.buffer.push(frame, session.sample_rate)
+        # Never wait for session.lock here: it is held while a block converts, and waiting would
+        # leave audio piling up in the connection, where it adds delay that nothing can skip.
+        if (buffer := session.buffer) is not None:
+            buffer.push(frame, session.sample_rate)
         if session.learner is not None:
             try:
                 session.heard.put_nowait(frame.audio)

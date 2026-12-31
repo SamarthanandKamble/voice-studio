@@ -22,6 +22,9 @@ python -m studio            # http://127.0.0.1:8765
 On Windows with an NVIDIA card, install PyTorch 2.7.1 for CUDA first, from
 https://pytorch.org/get-started/previous-versions/. AMD and Intel cards are not supported yet.
 
+On macOS, run `python -m scripts.setup` again if you reinstall PyTorch, FAISS or scikit-learn: it also
+makes them share one OpenMP library, because separate copies crash.
+
 Settings are in [engine/.env.example](engine/.env.example). Data is in SQLite unless `DATABASE_URL`
 points to PostgreSQL (`pip install -e ".[postgres]"`), which spares every member from having to
 install a database server.

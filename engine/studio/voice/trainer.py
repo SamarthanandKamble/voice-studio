@@ -131,7 +131,7 @@ class VoiceTrainer:
         self._run(["train.train", "-e", name, "-sr", "40k", "-bs", str(self._batch_size),
                    "-g", "0", "-te", str(self._epochs), "-se", str(_CHECKPOINT_EVERY),
                    "-pg", str(pretrained / "f0G40k.pth"), "-pd", str(pretrained / "f0D40k.pth"),
-                   "-l", "1", "-c", "0", "-sw", "0", "-v", "v2"], stop, report)  # fmt: skip
+                   "-l", "1", "-c", "1", "-sw", "0", "-v", "v2"], stop, report)  # fmt: skip
 
     def _run(
         self, module: list[str], stop: threading.Event, tick: Callable[[], None] | None = None
@@ -166,7 +166,9 @@ class VoiceTrainer:
 def _feature_device() -> str:
     import torch
 
-    return "cuda" if torch.cuda.is_available() else "cpu"
+    if torch.cuda.is_available():
+        return "cuda"
+    return "mps" if torch.backends.mps.is_available() else "cpu"
 
 
 def _lower_priority(process: psutil.Popen) -> None:

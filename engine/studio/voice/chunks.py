@@ -7,6 +7,7 @@ All little-endian. The capture time is the page's own clock, sent back so it can
 """
 
 import struct
+import threading
 from dataclasses import dataclass
 
 import numpy as np
@@ -48,7 +49,10 @@ def write_frame(
 
 
 class BlockBuffer:
-    """Collects frames into fixed blocks. Short gaps become silence, late frames are dropped."""
+    """Collects frames into fixed blocks. Short gaps become silence, late frames are dropped.
+
+    Frames arrive on one thread and blocks are taken on another.
+    """
 
     def __init__(self, block: int, max_waiting: int, max_gap: int = 25) -> None:
         self._block, self._max_waiting, self._max_gap = block, max_waiting, max_gap
@@ -57,12 +61,17 @@ class BlockBuffer:
         self._captured_ms = 0
         self._rate_ms = 0.0
         self.dropped = 0
+        self._lock = threading.Lock()
 
     @property
     def waiting(self) -> int:
         return self._audio.size
 
     def push(self, frame: MicFrame, sample_rate: int) -> None:
+        with self._lock:
+            self._push(frame, sample_rate)
+
+    def _push(self, frame: MicFrame, sample_rate: int) -> None:
         if self._next is not None and frame.sequence < self._next:
             self.dropped += 1
             return
@@ -82,8 +91,9 @@ class BlockBuffer:
 
     def pop(self) -> tuple[Samples, int] | None:
         """The next full block, and when its first sample was captured."""
-        if self._audio.size < self._block:
-            return None
-        waiting_ms = self._audio.size / self._rate_ms
-        block, self._audio = self._audio[: self._block], self._audio[self._block :]
-        return block, max(0, round(self._captured_ms - waiting_ms))
+        with self._lock:
+            if self._audio.size < self._block:
+                return None
+            waiting_ms = self._audio.size / self._rate_ms
+            block, self._audio = self._audio[: self._block], self._audio[self._block :]
+            return block, max(0, round(self._captured_ms - waiting_ms))

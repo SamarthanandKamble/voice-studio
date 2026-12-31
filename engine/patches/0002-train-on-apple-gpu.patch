@@ -1,8 +1,87 @@
+diff --git a/train/dataset/extract_hubert_feature.py b/train/dataset/extract_hubert_feature.py
+index 85ec1c9..9801096 100644
+--- a/train/dataset/extract_hubert_feature.py
++++ b/train/dataset/extract_hubert_feature.py
+@@ -58,6 +58,8 @@ def main(argv=None):
+         index = 0 if args.gpu is not None else (torch.device(args.device).index or 0)
+         selected, dtype, _, _ = get_device_dtype_sm(index)
+         device, half = str(selected), args.half and dtype == torch.float16
++    elif args.device == "mps":
++        device = "mps"
+     log(i18n("[HuBERT特征] 正在加载模型：%s") % HUBERT_MODEL_PATH)
+     if not (HUBERT_MODEL_PATH / "config.json").is_file():
+         log(i18n("[HuBERT特征][失败] 模型不存在：%s") % HUBERT_MODEL_PATH)
+diff --git a/train/mps_scaler.py b/train/mps_scaler.py
+new file mode 100644
+index 0000000..761c838
+--- /dev/null
++++ b/train/mps_scaler.py
+@@ -0,0 +1,44 @@
++"""Dynamic loss scaling for Apple GPUs, where torch 2.7's GradScaler needs unsupported float64."""
++
++import torch
++
++
++class MpsGradScaler:
++    def __init__(self, enabled=True, init_scale=2.0**14, growth_interval=1000):
++        self.enabled = enabled
++        self.value = init_scale if enabled else 1.0
++        self.growth_interval = growth_interval
++        self.good_steps = 0
++        self.finite = {}
++
++    def scale(self, loss):
++        return loss * self.value
++
++    @torch.no_grad()
++    def unscale_(self, optimizer):
++        if not self.enabled:
++            return
++        grads = [
++            p.grad
++            for group in optimizer.param_groups
++            for p in group["params"]
++            if p.grad is not None
++        ]
++        torch._foreach_mul_(grads, 1.0 / self.value)
++        norms = torch.stack(torch._foreach_norm(grads))
++        self.finite[id(optimizer)] = bool(torch.isfinite(norms).all())
++
++    def step(self, optimizer):
++        if self.finite.get(id(optimizer), True):
++            optimizer.step()
++
++    def update(self):
++        if not self.enabled:
++            return
++        if all(self.finite.values()):
++            self.good_steps += 1
++            if self.good_steps >= self.growth_interval:
++                self.value, self.good_steps = min(self.value * 2, 2.0**16), 0
++        else:
++            self.value, self.good_steps = max(self.value / 2, 1.0), 0
++        self.finite.clear()
 diff --git a/train/train.py b/train/train.py
-index e07cc16..01223ef 100644
+index e07cc16..69c2bc3 100644
 --- a/train/train.py
 +++ b/train/train.py
-@@ -77,6 +77,14 @@ from train.process_ckpt import savee
+@@ -42,7 +42,14 @@ from i18n.i18n import I18nAuto
+ 
+ i18n = I18nAuto()
+ 
+-from torch.cuda.amp import GradScaler, autocast
++if torch.backends.mps.is_available() and not torch.cuda.is_available():
++    from functools import partial
++
++    from train.mps_scaler import MpsGradScaler as GradScaler
++
++    autocast = partial(torch.autocast, "mps", dtype=torch.float16)
++else:
++    from torch.cuda.amp import GradScaler, autocast
+ 
+ torch.backends.cudnn.deterministic = False
+ torch.backends.cudnn.benchmark = False
+@@ -77,6 +84,14 @@ from train.process_ckpt import savee
  global_step = 0
  
  
@@ -17,7 +96,16 @@ index e07cc16..01223ef 100644
  class EpochRecorder:
      def __init__(self):
          self.last_time = ttime()
-@@ -189,7 +197,7 @@ def run(rank, n_gpus, hps, logger, use_ddp):
+@@ -105,6 +120,8 @@ def main():
+     from configs.config import get_training_dtype
+ 
+     training_dtype = get_training_dtype()
++    if training_device(0).type == "mps":
++        training_dtype = torch.float16
+     hps.training_is_half = training_dtype == torch.float16
+     n_gpus = torch.cuda.device_count()
+ 
+@@ -189,7 +206,7 @@ def run(rank, n_gpus, hps, logger, use_ddp):
          train_dataset,
          num_workers=4,
          shuffle=False,
@@ -26,7 +114,7 @@ index e07cc16..01223ef 100644
          collate_fn=collate_fn,
          batch_sampler=train_sampler,
          persistent_workers=True,
-@@ -210,11 +218,11 @@ def run(rank, n_gpus, hps, logger, use_ddp):
+@@ -210,11 +227,11 @@ def run(rank, n_gpus, hps, logger, use_ddp):
              **hps.model,
              is_half=training_is_half,
          )
@@ -42,7 +130,7 @@ index e07cc16..01223ef 100644
      optim_g = torch.optim.AdamW(
          net_g.parameters(),
          hps.train.learning_rate,
-@@ -367,17 +375,17 @@ def train_and_evaluate(
+@@ -367,17 +384,17 @@ def train_and_evaluate(
                          sid,
                      ) = info
                  # Load on CUDA
@@ -70,7 +158,7 @@ index e07cc16..01223ef 100644
                  # Cache on list
                  if hps.if_f0 == 1:
                      cache.append(
-@@ -438,17 +446,17 @@ def train_and_evaluate(
+@@ -438,17 +455,17 @@ def train_and_evaluate(
          else:
              phone, phone_lengths, spec, spec_lengths, wave, wave_lengths, sid = info
          ## Load on CUDA

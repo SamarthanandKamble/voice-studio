@@ -44,6 +44,26 @@ def test_stopping_ends_every_process_and_discarding_leaves_no_recordings():
     assert not folder.exists()
 
 
+def test_recordings_can_be_read_without_ffmpeg(tmp_path, monkeypatch):
+    import shutil
+
+    import numpy as np
+    import soundfile as sf
+
+    from studio.voice.rvc import add_to_path
+
+    add_to_path(settings.rvc_dir)
+    from infer.audio import _load_audio_ffmpeg
+
+    sf.write(tmp_path / "clip.wav", speech("hi_male"), RATE)
+    with_it = _load_audio_ffmpeg(str(tmp_path / "clip.wav"), 40_000)
+    monkeypatch.setattr(shutil, "which", lambda _: None)
+    without = _load_audio_ffmpeg(str(tmp_path / "clip.wav"), 40_000)
+    size = min(with_it.size, without.size)
+    assert abs(with_it.size - without.size) < 100
+    assert np.corrcoef(with_it[:size], without[:size])[0, 1] > 0.99
+
+
 def _command(process: psutil.Process) -> str:
     try:
         return " ".join(process.cmdline())

@@ -46,7 +46,7 @@ class Settings(BaseSettings):
     training_speech_s: float = 600.0
     max_speech_s: float = 1200.0
     train_epochs: int = Field(default=50, ge=1)
-    train_batch_size: int = Field(default=4, ge=1)
+    train_batch_size: int = Field(default=8, ge=1)
     train_on_battery: bool = False
     auto_train: bool = True
 

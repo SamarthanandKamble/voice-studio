@@ -6,6 +6,8 @@ python -m scripts.setup
 import hashlib
 import shutil
 import subprocess
+import sys
+import sysconfig
 import tempfile
 import urllib.request
 import zipfile
@@ -88,8 +90,24 @@ def install_rvc(target: Path) -> None:
         clone.replace(target)
 
 
+def share_openmp(packages: Path) -> None:
+    """macOS only. PyTorch, FAISS and scikit-learn each bring a copy of the OpenMP library, and
+    using two copies in one process crashes it. Point them all at PyTorch's copy."""
+    shared = packages / "torch" / "lib" / "libomp.dylib"
+    for package in ("faiss", "sklearn"):
+        copy = packages / package / ".dylibs" / "libomp.dylib"
+        if shared.is_file() and copy.is_file() and not copy.is_symlink():
+            copy.rename(copy.with_name("libomp.dylib.orig"))
+            copy.symlink_to(shared)
+            print(f"{package} now uses PyTorch's OpenMP library")
+
+
 def main() -> None:
     settings = get_settings()
+    if sys.platform == "darwin":
+        if sys.prefix == sys.base_prefix:
+            raise SystemExit("Create and activate a virtual environment first. See README.md.")
+        share_openmp(Path(sysconfig.get_paths()["platlib"]))
     install_rvc(settings.rvc_dir)
     for url, name, sha256 in RVC_FILES:
         fetch(url, settings.rvc_dir / name, sha256)
