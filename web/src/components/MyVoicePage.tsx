@@ -178,7 +178,7 @@ function Status({ voice, busy, act }: { voice: MyVoice; busy: boolean; act: Act 
         </>
       )}
       <p className="max-w-prose">{note}</p>
-      <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap gap-2 empty:hidden">
         {gathering && !enough && !voice.paused && !session && (
           <button
             type="button" className="button button-main" disabled={starting}
