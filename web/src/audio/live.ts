@@ -1,4 +1,5 @@
 /** One live session: microphone, connection to the engine, and playback. Knows nothing of React. */
+import { type CallHears, CallOutput, isVirtual, loadNotices, type NoticeLanguage } from "./call";
 import captureUrl from "./capture.worklet.ts?worker&url";
 import { readConvertedFrame, toWav, writeMicFrame } from "./frames";
 import type { PlaybackMessage, PlaybackReport } from "./playback.worklet";
@@ -36,6 +37,8 @@ export interface LiveHandlers {
   heard(heard: Heard): void;
   problem(message: string): void;
   ended(message: string | null): void;
+  /** The call is hearing the AI notice, and not yet the converted voice. */
+  notice(playing: boolean): void;
 }
 export interface Sample {
   original: Blob;
@@ -55,7 +58,17 @@ const RETRY_MS = [300, 700, 1500, 3000, 5000];
 /** Refusals from the engine that trying again will not change. */
 const FINAL_CODES = new Set([4400, 4401, 4403, 4409]);
 
+/** Not in every browser, so not in the standard types either. */
+type SwitchableContext = AudioContext & { setSinkId?: (deviceId: string) => Promise<void> };
+
+export const callsSupported = () => "setSinkId" in AudioContext.prototype;
+
+class VirtualMicrophoneError extends Error {}
+
 export function microphoneProblem(error: unknown): string {
+  if (error instanceof VirtualMicrophoneError) {
+    return "The virtual microphone is for the meeting app. Choose your real microphone here.";
+  }
   const name = error instanceof DOMException ? error.name : "";
   if (name === "NotAllowedError") {
     return "The microphone is blocked. Allow it for this page in your browser, then try again.";
@@ -80,6 +93,10 @@ export class LiveSession {
   private recording: Recording | null = null;
   private lastLatencySent = 0;
   private readonly began = performance.now();
+  private call: { output: CallOutput; hears: CallHears; headphones: HTMLAudioElement } | null = null;
+  private source: MediaStreamAudioSourceNode | null = null;
+  /** Everything the wearer hears. Goes to the default device, also during a call. */
+  private readonly headphones: GainNode;
 
   readonly input: AnalyserNode;
   readonly output: AnalyserNode;
@@ -92,6 +109,7 @@ export class LiveSession {
     private readonly convertedGain: GainNode,
     private readonly on: LiveHandlers,
   ) {
+    this.headphones = context.createGain();
     this.input = context.createAnalyser();
     this.output = context.createAnalyser();
     for (const analyser of [this.input, this.output]) analyser.fftSize = 1024;
@@ -124,6 +142,8 @@ export class LiveSession {
         context.audioWorklet.addModule(playbackUrl),
       ]);
       await context.resume();
+      const label = stream.getAudioTracks()[0]?.label ?? "";
+      if (isVirtual(label)) throw new VirtualMicrophoneError();
       const player = new AudioWorkletNode(context, "playback", {
         numberOfInputs: 0,
         outputChannelCount: [2],
@@ -143,9 +163,11 @@ export class LiveSession {
 
   private connectAudio(source: MediaStreamAudioSourceNode): void {
     const capture = new AudioWorkletNode(this.context, "capture", { numberOfOutputs: 0 });
+    this.source = source;
     source.connect(this.input).connect(capture);
-    source.connect(this.originalGain).connect(this.context.destination);
-    this.player.connect(this.output).connect(this.convertedGain).connect(this.context.destination);
+    source.connect(this.originalGain).connect(this.headphones);
+    this.player.connect(this.output).connect(this.convertedGain).connect(this.headphones);
+    this.headphones.connect(this.context.destination);
     capture.port.onmessage = ({ data }: MessageEvent<Float32Array>) => this.send(data);
     this.player.port.onmessage = ({ data }: MessageEvent<PlaybackReport>) => this.played(data);
     this.stream.getAudioTracks()[0]?.addEventListener("ended", () => {
@@ -203,16 +225,20 @@ export class LiveSession {
         if (event.profile_id !== this.wanted) this.setTarget(this.wanted);
         break;
       case "target_loading":
+        // The new voice may be heard a moment before `target_ready`, so the call is muted now.
+        if (event.profile_id !== this.current) this.call?.output.set(this.call.hears, null);
         this.on.target({ loading: true, profileId: event.profile_id });
         break;
       case "target_ready":
         this.current = event.profile_id;
         if (event.profile_id === null) this.silence();
+        this.updateCall();
         this.on.target({ loading: false, profileId: event.profile_id });
         break;
       case "voice_ended":
         this.wanted = this.current = null;
         this.silence();
+        this.updateCall();
         this.on.target({ loading: false, profileId: null });
         this.on.problem(event.reason);
         break;
@@ -229,6 +255,7 @@ export class LiveSession {
         // A voice that could not be loaded leaves the one before it running.
         this.lastError = event.message;
         this.wanted = this.current;
+        this.updateCall();
         this.on.target({ loading: false, profileId: this.current });
         this.on.problem(event.message);
         break;
@@ -291,6 +318,56 @@ export class LiveSession {
     this.convertedGain.gain.setTargetAtTime(monitor === "converted" ? 1 : 0, at, 0.01);
   }
 
+  /**
+   * Point the sound at a virtual microphone. The browser gives one page context one device, so the
+   * call gets the direct path, with the least delay, and the headphones a second player.
+   */
+  async startCall(deviceId: string, hears: CallHears, language: NoticeLanguage): Promise<void> {
+    if (this.call || !this.source) return;
+    const context = this.context as SwitchableContext;
+    if (!context.setSinkId) throw new Error("Open this page in Chrome or Edge to use it in calls.");
+    const output = new CallOutput(context, await loadNotices(context, language), this.on.notice);
+    const headphones = new Audio();
+    const bridge = context.createMediaStreamDestination();
+    headphones.srcObject = bridge.stream;
+    this.headphones.disconnect();
+    try {
+      await context.setSinkId(deviceId);
+      this.headphones.connect(bridge);
+      await headphones.play();
+    } catch (error) {
+      this.headphones.disconnect();
+      await context.setSinkId("");
+      this.headphones.connect(context.destination);
+      throw error;
+    }
+    output.connect(this.output, this.source);
+    output.bus.connect(context.destination);
+    this.call = { output, hears, headphones };
+    this.updateCall();
+  }
+
+  setCall(hears: CallHears): void {
+    if (!this.call) return;
+    this.call.hears = hears;
+    this.updateCall();
+  }
+
+  async stopCall(): Promise<void> {
+    const call = this.call;
+    if (!call) return;
+    this.call = null;
+    call.output.close();
+    call.headphones.srcObject = null;
+    this.headphones.disconnect();
+    await (this.context as SwitchableContext).setSinkId?.("");
+    this.headphones.connect(this.context.destination);
+  }
+
+  private updateCall(): void {
+    this.call?.output.set(this.call.hears, this.current);
+  }
+
   startSample(): void {
     this.recording = {
       original: [], converted: [], from: this.now(), to: Infinity, complete: () => undefined,
@@ -319,6 +396,8 @@ export class LiveSession {
     if (this.stopped) return;
     this.stopped = true;
     window.clearTimeout(this.retry);
+    this.call?.output.close();
+    this.call = null;
     this.tell({ type: "stop" });
     this.socket?.close();
     this.stream.getTracks().forEach((track) => track.stop());

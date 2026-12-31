@@ -20,13 +20,14 @@ from studio.storage import Storage
 from studio.voice.learner import Clip
 from studio.voice.speech import encode
 
-CONSENT_VERSION = "2026-12-31"
+CONSENT_VERSION = "2026-12-31-calls"
 CONSENT_TEXT = (
     "I agree that while I am signed in and my microphone is on in this app, it may keep "
     "recordings of my own voice and learn from them, so that members I choose can speak with an "
-    "AI version of my voice. My recordings and voice stay on this computer. The app shows when "
-    "it is learning, and I can pause it, or delete my recordings and voice, at any time. This is "
-    "my own voice."
+    "AI version of my voice, also in online calls. People in a call are told that the voice is "
+    "changed by AI. My recordings and voice stay on this computer. The app shows when it is "
+    "learning, and I can pause it, or delete my recordings and voice, at any time. This is my own "
+    "voice."
 )
 
 
