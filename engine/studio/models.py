@@ -126,6 +126,27 @@ class VoiceGrant(Base):
     created_at: Mapped[datetime] = mapped_column(default=now)
 
 
+class Invitation(Base):
+    """A private link for a friend who is away. The friend is a member who cannot sign in."""
+
+    __tablename__ = "invitations"
+    id: Mapped[uuid.UUID] = _id()
+    inviter_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("members.id", ondelete="CASCADE"), index=True
+    )
+    guest_id: Mapped[uuid.UUID] = mapped_column(
+        ForeignKey("members.id", ondelete="CASCADE"), unique=True
+    )
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    """Only a hash is kept, so the database does not hold working links."""
+    expires_at: Mapped[datetime]
+    """The friend has to agree before this. After that the link keeps working, for deletion."""
+    created_at: Mapped[datetime] = mapped_column(default=now)
+
+    inviter: Mapped[Member] = relationship(foreign_keys=inviter_id)
+    guest: Mapped[Member] = relationship(foreign_keys=guest_id)
+
+
 class ConversionSession(Base):
     __tablename__ = "conversion_sessions"
     id: Mapped[uuid.UUID] = _id()

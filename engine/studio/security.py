@@ -17,6 +17,14 @@ from studio.models import Member
 from studio.storage import signing_key
 
 COOKIE = "voice_studio"
+PAGE_HEADERS = {
+    "Content-Security-Policy": (
+        "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+        "media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'"
+    ),
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+}
 _hasher = PasswordHasher()
 _DUMMY = _hasher.hash("no such member")
 _failures: dict[str, list[float]] = {}

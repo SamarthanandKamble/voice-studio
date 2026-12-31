@@ -62,6 +62,10 @@ async def live(socket: WebSocket) -> None:
     except Exception:
         await socket.close(4401)
         return
+    await serve(socket, member_id)
+
+
+async def serve(socket: WebSocket, member_id: uuid.UUID, guest: bool = False) -> None:
     await socket.accept()
 
     manager = services(socket).live
@@ -95,7 +99,9 @@ async def live(socket: WebSocket) -> None:
                 session = None
         resumed = session is not None
         if session is None:
-            session = await run_in_threadpool(manager.open, member_id, start.sample_rate, send)
+            session = await run_in_threadpool(
+                manager.open, member_id, start.sample_rate, send, guest
+            )
         send({"type": "ready", "session_id": session.id, "resumed": resumed,
               "profile_id": session.profile_id,
               "learning": session.learner is not None})  # fmt: skip

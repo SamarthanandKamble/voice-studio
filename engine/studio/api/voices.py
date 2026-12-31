@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 
 from studio.api.members import remove_voice
 from studio.db import get_db
-from studio.models import Member, ProfileStatus, VoiceGrant, VoiceProfile
+from studio.models import Invitation, Member, ProfileStatus, VoiceGrant, VoiceProfile
 from studio.profiles import (
     CONSENT_TEXT,
     CONSENT_VERSION,
@@ -141,7 +141,8 @@ def share(
 ) -> None:
     if not has_consent(db, member.id):
         raise HTTPException(409, "Turn on voice learning before sharing your voice.")
-    if member_id == member.id or db.get(Member, member_id) is None:
+    guest = db.scalar(select(Invitation.id).where(Invitation.guest_id == member_id))
+    if member_id == member.id or guest or db.get(Member, member_id) is None:
         raise HTTPException(404, "There is no such member.")
     profile_id = member.profile.id
     exists = select(VoiceGrant).where(

@@ -28,6 +28,13 @@ CONSENT_TEXT = (
     "it is learning, and I can pause it, or delete my recordings and voice, at any time. This is "
     "my own voice."
 )
+GUEST_CONSENT_VERSION = "2026-12-31-guest"
+GUEST_CONSENT_TEXT = (
+    "I agree that while my microphone is on in this page, recordings of my own voice are sent to "
+    "{inviter}'s computer and kept there to learn my voice, so that {inviter} can speak with an AI "
+    "version of it. The recordings are deleted once my voice is built. I can stop at any time, and "
+    "delete my recordings and voice with this link. This is my own voice."
+)
 
 
 class NotAllowedError(Exception):
@@ -42,13 +49,13 @@ def _active_consent(member_id: uuid.UUID) -> Any:
     return select(Consent).where(
         Consent.member_id == member_id,
         Consent.withdrawn_at.is_(None),
-        Consent.statement_version == CONSENT_VERSION,
+        Consent.statement_version.in_([CONSENT_VERSION, GUEST_CONSENT_VERSION]),
     )
 
 
-def give_consent(db: Session, member: Member) -> None:
+def give_consent(db: Session, member: Member, version: str = CONSENT_VERSION) -> None:
     if not has_consent(db, member.id):
-        db.add(Consent(member_id=member.id, statement_version=CONSENT_VERSION))
+        db.add(Consent(member_id=member.id, statement_version=version))
     member.profile.learning_paused = False
     if member.profile.profile_status == ProfileStatus.OFF:
         member.profile.profile_status = ProfileStatus.LEARNING

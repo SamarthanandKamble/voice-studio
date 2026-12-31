@@ -10,6 +10,7 @@ from studio.voice.converter import LiveSettings
 from studio.voice.learner import LearnerSettings
 
 ENGINE_DIR = Path(__file__).resolve().parent.parent
+PAGE_DIR = ENGINE_DIR.parent / "web" / "dist"
 
 
 class Settings(BaseSettings):
@@ -28,6 +29,13 @@ class Settings(BaseSettings):
     session_hours: int = 24 * 7
     allowed_origins: list[str] = ["http://127.0.0.1:5173", "http://localhost:5173"]
     """Pages that may use the engine, besides its own."""
+
+    public_address: str | None = Field(default=None, pattern=r"^https?://[^/]+$")
+    """Where friends reach guest_port from outside, such as https://my-mac.example.ts.net.
+    Without it nothing listens for them and no private links can be made."""
+    guest_port: int = 8766
+    invitation_days: int = 7
+    max_guests_live: int = Field(default=2, ge=1)
 
     rvc_dir: Path = ENGINE_DIR / "vendor" / "rvc"
     speech_model_dir: Path = ENGINE_DIR / "vendor" / "speech"

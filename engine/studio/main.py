@@ -11,15 +11,11 @@ from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from studio.api import live, members, voices
-from studio.config import ENGINE_DIR, get_settings
-from studio.security import origin_allowed
+from studio import guest
+from studio.api import invitations, live, members, voices
+from studio.config import ENGINE_DIR, PAGE_DIR, get_settings
+from studio.security import PAGE_HEADERS, origin_allowed
 from studio.services import build_services
-
-_PAGE_POLICY = (
-    "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
-    "media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'"
-)
 
 
 def migrate() -> None:
@@ -36,7 +32,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     migrate()
     app.state.services = build_services()
     app.state.services.training.start()
-    yield
+    with guest.listening(settings, app.state.services):
+        yield
     app.state.services.live.close_all()
     app.state.services.training.shutdown()
 
@@ -46,7 +43,7 @@ app = FastAPI(title="Voice Studio engine", version="0.2.0", lifespan=lifespan)
 app.add_middleware(
     TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", get_settings().host]
 )
-for module in (members, voices, live):
+for module in (members, voices, invitations, live):
     app.include_router(module.router, prefix="/api")
 
 
@@ -57,8 +54,7 @@ async def _same_page_only(
     if request.method not in ("GET", "HEAD") and not origin_allowed(request):
         return JSONResponse({"detail": "This page may not use the engine."}, 403)
     response = await call_next(request)
-    response.headers["Content-Security-Policy"] = _PAGE_POLICY
-    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers.update(PAGE_HEADERS)
     return response
 
 
@@ -68,5 +64,5 @@ def health() -> dict[str, str]:
 
 
 # The built page (web/dist). Last, so that it never hides an API address.
-if (PAGE_DIR := ENGINE_DIR.parent / "web" / "dist").is_dir():
+if PAGE_DIR.is_dir():
     app.mount("/", StaticFiles(directory=PAGE_DIR, html=True))

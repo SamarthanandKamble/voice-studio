@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 
 from studio.config import get_settings
 from studio.db import get_db
-from studio.models import Member, VoiceProfile
+from studio.models import Invitation, Member, VoiceProfile
 from studio.profiles import delete_voice
 from studio.security import (
     COOKIE,
@@ -132,10 +132,13 @@ def delete_account(
     db: Session = Depends(get_db),
     parts: Services = Depends(services),
 ) -> None:
-    remove_voice(db, parts, member)
-    parts.live.close_for(member.id)
-    db.delete(member)
-    db.commit()
+    for guest in db.scalars(
+        select(Member)
+        .join(Invitation, Invitation.guest_id == Member.id)
+        .where(Invitation.inviter_id == member.id)
+    ).all():
+        remove_member(db, parts, guest)
+    remove_member(db, parts, member)
     response.delete_cookie(COOKIE)
 
 
@@ -143,9 +146,19 @@ def delete_account(
 def others(
     member: Member = Depends(current_member), db: Session = Depends(get_db)
 ) -> list[OtherMember]:
-    """Names only, so a member can choose whom to share their voice with."""
-    rows = db.scalars(select(Member).where(Member.id != member.id).order_by(Member.name))
+    """Names only, so a member can choose whom to share their voice with. Guests cannot use one."""
+    guests = select(Invitation.guest_id)
+    rows = db.scalars(
+        select(Member).where(Member.id != member.id, Member.id.not_in(guests)).order_by(Member.name)
+    )
     return [OtherMember(id=m.id, name=m.name, voice_status=m.profile.profile_status) for m in rows]
+
+
+def remove_member(db: Session, parts: Services, member: Member) -> None:
+    remove_voice(db, parts, member)
+    parts.live.close_for(member.id)
+    db.delete(member)
+    db.commit()
 
 
 def remove_voice(db: Session, parts: Services, member: Member) -> None:

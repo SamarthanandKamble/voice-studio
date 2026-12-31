@@ -40,6 +40,8 @@ class LiveSession:
     member_id: uuid.UUID
     sample_rate: int
     send: Send | None
+    guest: bool = False
+    """A friend on a private link: teaches their voice, and can never convert."""
     id: uuid.UUID = field(default_factory=uuid.uuid4)
     profile_id: uuid.UUID | None = None
     record_id: uuid.UUID | None = None
@@ -106,12 +108,18 @@ class LiveManager:
     def active(self) -> bool:
         return bool(self._sessions)
 
-    def open(self, member_id: uuid.UUID, sample_rate: int, send: Send) -> LiveSession:
+    def open(
+        self, member_id: uuid.UUID, sample_rate: int, send: Send, guest: bool = False
+    ) -> LiveSession:
         """The microphone is on. Conversion starts only once a voice is chosen."""
         self._drop_expired()
-        session = LiveSession(member_id, sample_rate, None)
+        session = LiveSession(member_id, sample_rate, None, guest)
+        limit = self._settings.max_guests_live if guest else self._settings.max_live_sessions
         with self._lock:
-            if len(self._sessions) >= self._settings.max_live_sessions:
+            alike = [s for s in self._sessions.values() if s.guest == guest]
+            if guest and any(s.member_id == member_id for s in alike):
+                raise BusyError("This link is already open with the microphone on.")
+            if len(alike) >= limit:
                 raise BusyError("Another live session is already running on this computer.")
             self._sessions[session.id] = session
         self.on_started()
@@ -178,6 +186,8 @@ class LiveManager:
 
     def set_target(self, session: LiveSession, profile_id: uuid.UUID | None) -> None:
         """Choose, switch or clear the voice. The old voice keeps playing until the new is ready."""
+        if session.guest:
+            raise NotAllowedError("A private link cannot be used to speak in a voice.")
         if profile_id is None:
             self._stop_converting(session)
             return
