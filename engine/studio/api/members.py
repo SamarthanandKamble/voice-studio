@@ -144,7 +144,12 @@ def others(
     member: Member = Depends(current_member), db: Session = Depends(get_db)
 ) -> list[OtherMember]:
     """Names only, so a member can choose whom to share their voice with."""
-    rows = db.scalars(select(Member).where(Member.id != member.id).order_by(Member.name))
+    rows = db.scalars(
+        select(Member)
+        .join(VoiceProfile)
+        .where(Member.id != member.id, VoiceProfile.licence.is_(None))  # not a person here
+        .order_by(Member.name)
+    )
     return [OtherMember(id=m.id, name=m.name, voice_status=m.profile.profile_status) for m in rows]
 
 

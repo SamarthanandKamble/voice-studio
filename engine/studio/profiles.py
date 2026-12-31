@@ -88,7 +88,9 @@ def usable_profiles(db: Session, member: Member) -> list[VoiceProfile]:
             .join(Member)
             .where(
                 VoiceProfile.weights_path.is_not(None),
-                (VoiceProfile.member_id == member.id) | VoiceProfile.id.in_(allowed),
+                (VoiceProfile.member_id == member.id)
+                | VoiceProfile.id.in_(allowed)
+                | VoiceProfile.licence.is_not(None),
             )
             .order_by(Member.name)
         )
@@ -98,7 +100,7 @@ def usable_profiles(db: Session, member: Member) -> list[VoiceProfile]:
 def usable_profile(db: Session, member: Member, profile_id: uuid.UUID) -> VoiceProfile:
     """The check that guards every use of a voice."""
     profile = next((p for p in usable_profiles(db, member) if p.id == profile_id), None)
-    if profile is None or not has_consent(db, profile.member_id):
+    if profile is None or not (profile.licence or has_consent(db, profile.member_id)):
         raise NotAllowedError("You are not allowed to use this voice, or it is not ready yet.")
     return profile
 

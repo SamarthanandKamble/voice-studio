@@ -138,3 +138,28 @@ def test_stored_files_are_encrypted_and_bound_to_their_name(parts):
         parts.storage.get("../studio.db")
     parts.storage.delete(one)
     parts.storage.delete(two)
+
+
+def test_a_test_voice_is_open_to_all_and_is_not_a_person(person, parts, tmp_path):
+    import numpy as np
+    import soundfile as sf
+
+    from scripts.add_test_voice import add, remove
+
+    before = files(parts)
+    for name in ("a.pth", "a.index"):
+        (tmp_path / name).write_bytes(b"voice")
+    sf.write(tmp_path / "a.wav", np.zeros(16_000), 16_000)
+    paths = [tmp_path / n for n in ("a.pth", "a.index", "a.wav")]
+    voice = str(add("Test voice", *paths, 129.0, "Openly licensed"))
+
+    someone = person()
+    assert [v["licence"] for v in someone.http.get("/api/voices").json()] == ["Openly licensed"]
+    assert someone.http.get(f"/api/voices/{voice}/reference").status_code == 200
+    assert "Test voice" not in [m["name"] for m in someone.http.get("/api/members").json()]
+    for password in ("", "anything"):
+        body = {"name": "Test voice", "password": password}
+        assert someone.http.post("/api/session", json=body).status_code == 401
+
+    remove("Test voice")
+    assert someone.voices() == [] and files(parts) == before

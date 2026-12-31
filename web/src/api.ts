@@ -27,6 +27,8 @@ export interface Voice {
   mine: boolean;
   model: string;
   has_reference: boolean;
+  /** Set for test voices made from openly licensed recordings. */
+  licence: string | null;
 }
 export interface Statement {
   version: string;

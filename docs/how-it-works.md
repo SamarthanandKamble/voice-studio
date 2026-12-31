@@ -46,6 +46,9 @@ Settings are in [engine/.env.example](../engine/.env.example). Data is in SQLite
 points to PostgreSQL (`pip install -e ".[postgres]"`), which spares every member from having to
 install a database server.
 
+To try the app before anyone has added their voice, `python -m scripts.add_test_voice --help` shows
+how to add one that was trained from openly licensed recordings.
+
 ## Tests
 
 ```bash

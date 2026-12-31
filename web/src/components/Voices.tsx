@@ -45,7 +45,9 @@ export function Voices({ list }: { list: ReturnType<typeof useVoices> }) {
                 <Avatar name={voice.member_name} />
                 <div className="min-w-0">
                   <p className="truncate font-bold">{voice.member_name}</p>
-                  <p className="text-sm">{voice.mine ? "Your own voice" : "Ready"}</p>
+                  <p className="text-sm">
+                    {voice.licence ?? (voice.mine ? "Your own voice" : "Ready")}
+                  </p>
                 </div>
               </div>
               <div className="flex flex-wrap gap-2">
