@@ -280,7 +280,9 @@ class LiveManager:
         )
         if not result.silent:
             session.compute_ms.append(result.compute_ms)
-        if time.monotonic() - session.metrics_sent >= _METRICS_EVERY_S:
+        # The first timing is reported at once, so that short sessions are measured too.
+        first_timing = not result.silent and len(session.compute_ms) == 1
+        if first_timing or time.monotonic() - session.metrics_sent >= _METRICS_EVERY_S:
             session.metrics_sent = time.monotonic()
             self._report(session, waiting, dropped, listening, block_ms)
         return True

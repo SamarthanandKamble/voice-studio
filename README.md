@@ -45,8 +45,8 @@ python -m studio            # then open http://127.0.0.1:8765
 | | |
 |---|---|
 | Whole app in a browser, with recorded speech, on Linux | ✅ |
-| macOS | Being tested |
-| Real microphone, Windows | Not yet |
+| Engine on a MacBook Air M5, with recorded speech: about ⅓ second of delay before headphones | ✅ |
+| Real microphone, full-length training in the app, Windows | Not yet |
 
 More: [how it works, setup notes and tests](docs/how-it-works.md)
 

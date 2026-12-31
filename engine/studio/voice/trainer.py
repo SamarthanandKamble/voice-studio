@@ -121,6 +121,8 @@ class VoiceTrainer:
     ) -> None:
         pretrained = self._rvc / "assets" / "pretrained_v2"
         log = folder / "train.log"
+        # RVC saves the finished voice here, and only prints an error when the folder is missing.
+        (self._rvc / "assets" / "weights").mkdir(parents=True, exist_ok=True)
 
         def report() -> None:
             if log.is_file():

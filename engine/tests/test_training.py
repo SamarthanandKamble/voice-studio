@@ -64,6 +64,15 @@ def test_recordings_can_be_read_without_ffmpeg(tmp_path, monkeypatch):
     assert np.corrcoef(with_it[:size], without[:size])[0, 1] > 0.99
 
 
+def test_a_new_install_has_somewhere_to_save_the_voice(tmp_path, monkeypatch):
+    """RVC ends without an error code when it cannot save, and the training is lost."""
+    trainer, saved_to = VoiceTrainer(tmp_path, 1, 4), tmp_path / "assets" / "weights"
+    found = []
+    monkeypatch.setattr(trainer, "_run", lambda *_: found.append(saved_to.is_dir()))
+    trainer._train("voice", tmp_path / "logs" / "voice", threading.Event(), lambda _: None)
+    assert found == [True]
+
+
 def _command(process: psutil.Process) -> str:
     try:
         return " ".join(process.cmdline())
