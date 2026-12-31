@@ -35,6 +35,13 @@ https://pytorch.org/get-started/previous-versions/. AMD and Intel cards are not 
 On macOS, run `python -m scripts.setup` again if you reinstall PyTorch, FAISS or scikit-learn: it also
 makes them share one OpenMP library, because separate copies crash.
 
+Converting is about 10% faster on macOS when the pitch code can find that library too. Start the
+engine with:
+
+```bash
+DYLD_LIBRARY_PATH="$PWD/.venv/lib/python3.12/site-packages/torch/lib" python -m studio
+```
+
 Settings are in [engine/.env.example](../engine/.env.example). Data is in SQLite unless `DATABASE_URL`
 points to PostgreSQL (`pip install -e ".[postgres]"`), which spares every member from having to
 install a database server.
