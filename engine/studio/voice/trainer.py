@@ -8,9 +8,11 @@ import os
 import random
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import threading
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
@@ -50,7 +52,14 @@ class VoiceTrainer:
 
     def discard(self, name: str) -> None:
         """Delete everything a run left behind, including unencrypted copies of the clips."""
-        shutil.rmtree(self._folder(name), ignore_errors=True)
+        folder = self._folder(name)
+        for _ in range(5):  # another program may be looking at a file just now
+            shutil.rmtree(folder, ignore_errors=True)
+            if not folder.exists():
+                break
+            time.sleep(0.2)
+        else:
+            logger.error("Could not delete the training files in %s", folder)
         for path in (self._rvc / "assets" / "weights").glob(f"{name}*.pth"):
             path.unlink(missing_ok=True)
 
@@ -145,6 +154,7 @@ class VoiceTrainer:
             process = psutil.Popen(
                 [sys.executable, "-m", *module],
                 cwd=self._rvc, env=env, stdout=output, stderr=subprocess.STDOUT,
+                start_new_session=True,  # so that all its children can be stopped together
             )  # fmt: skip
             _lower_priority(process)
             try:
@@ -185,7 +195,7 @@ def _stop_tree(process: psutil.Popen) -> None:
     try:
         family = [*process.children(recursive=True), process]
     except psutil.NoSuchProcess:
-        return
+        family = []
     for member in family:
         try:
             member.terminate()
@@ -193,7 +203,16 @@ def _stop_tree(process: psutil.Popen) -> None:
             pass
     _, alive = psutil.wait_procs(family, timeout=5)
     for member in alive:
-        member.kill()
+        try:
+            member.kill()
+        except psutil.NoSuchProcess:
+            pass
+    if sys.platform != "win32":
+        # A child started while the list was being made is not in it, but is in this group.
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):  # nobody left
+            pass
 
 
 def on_mains_power() -> bool:

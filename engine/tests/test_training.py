@@ -1,13 +1,15 @@
 """Pausing and cancelling training. The full run is covered by scripts/try_live.py."""
 
+import sys
 import threading
+import time
 import uuid
 
 import psutil
 import pytest
 
 from studio.config import get_settings
-from studio.voice.trainer import TrainingStopped, VoiceTrainer
+from studio.voice.trainer import TrainingStopped, VoiceTrainer, _stop_tree
 from tests.samples import RATE, speech
 
 settings = get_settings()
@@ -62,6 +64,19 @@ def test_recordings_can_be_read_without_ffmpeg(tmp_path, monkeypatch):
     size = min(with_it.size, without.size)
     assert abs(with_it.size - without.size) < 100
     assert np.corrcoef(with_it[:size], without[:size])[0, 1] > 0.99
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="process groups")
+def test_stopping_also_ends_a_child_that_was_started_too_late_to_be_seen(monkeypatch):
+    code = "import subprocess, time; subprocess.Popen(['sleep', '60']); time.sleep(60)"
+    process = psutil.Popen([sys.executable, "-c", code], start_new_session=True)
+    while not process.children():
+        time.sleep(0.05)
+    child = process.children()[0]
+    monkeypatch.setattr(process, "children", lambda recursive: [])
+    _stop_tree(process)
+    psutil.wait_procs([child], timeout=5)
+    assert not child.is_running() or child.status() == psutil.STATUS_ZOMBIE
 
 
 def test_a_new_install_has_somewhere_to_save_the_voice(tmp_path, monkeypatch):
